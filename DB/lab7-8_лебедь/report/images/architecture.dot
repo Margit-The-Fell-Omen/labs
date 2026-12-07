@@ -1,0 +1,32 @@
+digraph Architecture {
+    graph [rankdir=TB, bgcolor="white", fontname="DejaVu Sans", nodesep=0.5,
+           ranksep=0.65, pad=0.2];
+    node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=12,
+          color="#C9D6E8", fillcolor="#F4F8FD", penwidth=1.4,
+          margin="0.22,0.12", width=2.5];
+    edge [color="#5B6B82", arrowsize=0.8, fontname="DejaVu Sans", fontsize=9];
+
+    user [label="Пользователь", shape=box, style="rounded,filled",
+          fillcolor="#E8F0FB", color="#1D4ED8", width=1.7];
+    ui [label="Win32 GUI (C++)\nтаблицы · запросы · бизнес-логика", fillcolor="#EAF1FA"];
+    catalog [label="Каталог запросов\n12 запросов ЛР5–ЛР6\n+ 3 дополнительных",
+             fillcolor="#F7FAFD"];
+    business [label="Бизнес-логика\nTaxService:\nплатежи, начисления,\nзадолженность",
+              fillcolor="#EAF7F3", color="#9FD3C3"];
+    xlsx [label="Экспорт .xlsx\nOOXML + ZIP (CRC32)",
+          fillcolor="#F4ECFB", color="#C8A8E0"];
+    db [label="Слой доступа к данным\nlibpq: PQexec, PQescape,\nтранзакции",
+        fillcolor="#FFF7E8", color="#E7C58E"];
+    pg [label="PostgreSQL 16\ntax_administration\n8 таблиц", shape=cylinder,
+        fillcolor="#E8F7EE", color="#8CC9A3"];
+
+    user -> ui;
+    ui -> catalog [label="выбор запроса"];
+    ui -> business [label="CRUD / операции"];
+    catalog -> db [label="SQL только для чтения"];
+    business -> db [label="SQL + транзакции"];
+    db -> pg [label="TCP 5432/55433"];
+    pg -> db [label="ResultSet", style=dashed];
+    catalog -> xlsx [style=dashed, label="ResultSet"];
+    business -> xlsx [style=dashed];
+}

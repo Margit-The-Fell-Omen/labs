@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/db">
+        <file alias="schema.sql">schema.sql</file>
+        <file alias="seed.sql">seed.sql</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file alias="check.png">icons/check.png</file>
+    </qresource>
+</RCC>

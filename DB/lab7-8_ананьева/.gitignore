@@ -1,0 +1,7 @@
+build/
+*.user
+*.autosave
+data/pgdata/
+data/postgres.log
+data/pg.log
+report/screenshots/*.xlsx

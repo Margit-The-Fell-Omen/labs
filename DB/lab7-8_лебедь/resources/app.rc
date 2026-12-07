@@ -1,0 +1,42 @@
+#include <windows.h>
+#include "resource.h"
+
+1 RT_MANIFEST "app.manifest"
+IDI_APPICON ICON "app.ico"
+
+IDR_DLL_LIBPQ         RCDATA "../runtime/libpq.dll"
+IDR_DLL_LIBSSL        RCDATA "../runtime/libssl-3-x64.dll"
+IDR_DLL_LIBCRYPTO     RCDATA "../runtime/libcrypto-3-x64.dll"
+IDR_DLL_LIBINTL       RCDATA "../runtime/libintl-9.dll"
+IDR_DLL_LIBICONV      RCDATA "../runtime/libiconv-2.dll"
+IDR_DLL_LIBWINPTHREAD RCDATA "../runtime/libwinpthread-1.dll"
+IDR_DLL_VCRUNTIME     RCDATA "../runtime/vcruntime140.dll"
+IDR_DLL_VCRUNTIME1    RCDATA "../runtime/vcruntime140_1.dll"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "BSUIR"
+            VALUE "FileDescription", "Tax Administration - Lab 7-8"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "InternalName", "TaxAdmin"
+            VALUE "OriginalFilename", "TaxAdmin.exe"
+            VALUE "ProductName", "Tax Administration"
+            VALUE "ProductVersion", "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

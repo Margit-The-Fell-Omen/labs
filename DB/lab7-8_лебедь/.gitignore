@@ -1,0 +1,10 @@
+build/
+dist/
+data/pgdata/
+data/postgres.log
+report/screenshots/*.bmp
+taxadmin.ini
+startup_error.txt
+selftest.txt
+dialog_debug.txt
+.wine64/
