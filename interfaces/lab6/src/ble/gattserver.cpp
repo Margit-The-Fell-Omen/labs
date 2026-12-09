@@ -1,10 +1,12 @@
 #include "ble/gattserver.h"
 
 #include "ble/bluezconst.h"
+#include "protocol/crc32.h"
 #include "protocol/frame.h"
 #include "transfer/receiver.h"
 #include "transfer/sender.h"
 
+#include <QDataStream>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
@@ -441,6 +443,31 @@ void GattServer::handleWriteValue(const QDBusMessage& message, const QDBusConnec
     }
 
     if (message.path() == bleconst::dataPath()) {
+        if (value.size() < proto::kChunkHeaderSize) {
+            emit logMessage(QStringLiteral("DATA reject: short len=%1 head=%2")
+                                .arg(value.size())
+                                .arg(QString::fromLatin1(value.left(16).toHex())));
+        } else {
+            proto::Chunk chunk;
+            QString derr;
+            if (!proto::decodeChunk(value, chunk, &derr)) {
+                QDataStream ds(value);
+                ds.setByteOrder(QDataStream::LittleEndian);
+                quint64 off = 0;
+                quint32 hdrCrc = 0;
+                ds >> off >> hdrCrc;
+                const QByteArray payload = value.mid(proto::kChunkHeaderSize);
+                emit logMessage(
+                    QStringLiteral("DATA reject len=%1 off=%2 hdrCrc=%3 calcCrc=%4 "
+                                   "head=%5 tail=%6")
+                        .arg(value.size())
+                        .arg(off)
+                        .arg(hdrCrc, 8, 16, QLatin1Char('0'))
+                        .arg(Crc32::compute(payload), 8, 16, QLatin1Char('0'))
+                        .arg(QString::fromLatin1(value.left(16).toHex()))
+                        .arg(QString::fromLatin1(value.right(16).toHex())));
+            }
+        }
         if (receiver_) {
             QString err;
             if (!receiver_->handleChunk(value, &err))

@@ -619,7 +619,7 @@ async function uploadFile(file) {
     up.acked = sa.offset;
     up.next = sa.offset;
     if (sa.mtu >= 23)
-      up.chunk = Math.max(1, Math.min(4096, sa.mtu - 3 - HEADER));
+      up.chunk = Math.max(1, Math.min(512 - HEADER, sa.mtu - 3 - HEADER));
     log(`START_ACK offset=${up.next}, MTU=${sa.mtu}, chunk=${up.chunk}`, "ok");
 
     const windowBytes = 32 * 1024;

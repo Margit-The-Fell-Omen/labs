@@ -8,8 +8,11 @@
 #include <QByteArray>
 #include <QObject>
 #include <QQueue>
+#include <QSet>
 #include <QString>
 #include <QTimer>
+
+#include "ble/dbusutil.h"
 
 class QSocketNotifier;
 
@@ -67,6 +70,7 @@ private slots:
     void onConnectPoll();
     void onWatchPoll();
     void onControlPoll();
+    void onInterfacesAdded(const QDBusObjectPath& path, const BluezInterfaceMap& interfaces);
     void onControlPropertiesChanged(const QString& iface,
                                     const QVariantMap& changed,
                                     const QStringList& invalidated);
@@ -91,6 +95,8 @@ private:
     void registerControlSignal();
     void registerDataSignal();
     void unregisterSignals();
+    void connectDiscoverySignal();
+    void disconnectDiscoverySignal();
 
     QString adapterName_;
     QString adapterPath_;
@@ -107,6 +113,8 @@ private:
     QTimer controlPollTimer_;
 
     QList<BleDeviceInfo> devices_;
+    QSet<QString> seenDevicePaths_;
+    bool discoverySignalConnected_ = false;
     bool scanning_ = false;
     bool connected_ = false;
     bool ready_ = false;

@@ -239,7 +239,10 @@ void Receiver::startTransfer(const proto::ControlMessage& msg)
     sidecarPath_ = sidecarPath;
     transferId_ = msg.transferId;
     totalSize_ = msg.totalSize;
-    chunkSize_ = msg.chunkSize > 0 ? msg.chunkSize : static_cast<quint16>(qMax(1, mtu_ - 3 - proto::kChunkHeaderSize));
+    chunkSize_ = msg.chunkSize > 0
+                     ? static_cast<quint16>(qMin<int>(msg.chunkSize, proto::kMaxChunkPayload))
+                     : static_cast<quint16>(qMax(1, qMin(mtu_ - 3 - proto::kChunkHeaderSize,
+                                                        proto::kMaxChunkPayload)));
     expectedCrc_ = msg.crc;
     haveExpectedCrc_ = true;
 

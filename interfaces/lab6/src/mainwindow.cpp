@@ -282,7 +282,9 @@ void MainWindow::setupUi()
     roleCombo_ = new QComboBox;
     roleCombo_->addItem(QStringLiteral("Central"), QStringLiteral("central"));
     roleCombo_->addItem(QStringLiteral("Peripheral"), QStringLiteral("peripheral"));
-    roleCombo_->setCurrentIndex(cfg_.role == QStringLiteral("peripheral") ? 1 : 0);
+    roleCombo_->addItem(QStringLiteral("Both"), QStringLiteral("both"));
+    roleCombo_->setCurrentIndex(cfg_.role == QStringLiteral("peripheral") ? 1
+                               : cfg_.role == QStringLiteral("both") ? 2 : 0);
 
     auto* roleRow = new QHBoxLayout;
     roleRow->addWidget(new QLabel(QStringLiteral("Роль этого ноутбука:")));
@@ -445,26 +447,32 @@ void MainWindow::onRoleChanged(int index)
 
 void MainWindow::applyRole(const QString& role)
 {
-    const bool central = role == QStringLiteral("central");
+    const bool central = role != QStringLiteral("peripheral");
+    const bool peripheral = role != QStringLiteral("central");
 
     if (roleCombo_ && roleCombo_->currentData().toString() != role) {
         const QSignalBlocker blocker(roleCombo_);
-        roleCombo_->setCurrentIndex(central ? 0 : 1);
+        const int idx = role == QStringLiteral("central") ? 0
+                      : role == QStringLiteral("peripheral") ? 1 : 2;
+        roleCombo_->setCurrentIndex(idx);
     }
 
     // Роль — это только выбор активной вкладки. Не останавливаем
     // advertising/соединение при переключении: иначе вторая сторона
     // теряет GATT и получает «сервис не найден».
-    if (!central)
+    if (!peripheral)
         central_->stopScan();
     tabs_->setTabEnabled(0, central);
-    tabs_->setTabEnabled(1, !central);
-    tabs_->setCurrentIndex(central ? 0 : 1);
+    tabs_->setTabEnabled(1, peripheral);
+    tabs_->setCurrentIndex(role == QStringLiteral("peripheral") ? 1 : 0);
     roleCombo_->setEnabled(false);
-    statusLabel_->setText(central ? QStringLiteral("роль: Central")
-                                  : QStringLiteral("роль: Peripheral"));
-    logInfo(central ? QStringLiteral("роль этого ноутбука: Central (подключение к peripheral)")
-                    : QStringLiteral("роль этого ноутбука: Peripheral (GATT advertising)"));
+    statusLabel_->setText(role == QStringLiteral("both") ? QStringLiteral("роль: Central + Peripheral")
+                           : central ? QStringLiteral("роль: Central")
+                                     : QStringLiteral("роль: Peripheral"));
+    logInfo(role == QStringLiteral("both")
+                ? QStringLiteral("роль этого ноутбука: Both (Central + Peripheral)")
+                : central ? QStringLiteral("роль этого ноутбука: Central (подключение к peripheral)")
+                          : QStringLiteral("роль этого ноутбука: Peripheral (GATT advertising)"));
     updateButtons();
 }
 
@@ -586,8 +594,8 @@ void MainWindow::onDevicesChanged(const QList<BleDeviceInfo>& devices)
 
 void MainWindow::onScan()
 {
-    if (cfg_.role != QStringLiteral("central")) {
-        logError(QStringLiteral("Central-вкладка доступна только в роли Central"));
+    if (cfg_.role == QStringLiteral("peripheral")) {
+        logError(QStringLiteral("Central-вкладка недоступна в роли Peripheral"));
         return;
     }
     reconnectTimer_.stop();

@@ -7,3 +7,7 @@ build-*/
 phone/cert.pem
 phone/key.pem
 phone/__pycache__/
+android/build/
+android/debug.keystore
+android/lab6-central.apk
+android/lab6-central.apk.idsig

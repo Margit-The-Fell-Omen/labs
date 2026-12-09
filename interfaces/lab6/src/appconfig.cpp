@@ -18,7 +18,7 @@ QString usageText(const QString& program)
                "Usage: %1 [OPTIONS]\n"
                "  BLE file transfer over a custom GATT protocol (BlueZ D-Bus + Qt6).\n\n"
                "Options:\n"
-               "  --role central|peripheral  роль приложения (по умолчанию central)\n"
+               "  --role central|peripheral|both  роль приложения (по умолчанию central)\n"
                "  --adapter hciN             локальный адаптер (по умолчанию первый)\n"
                "  --send FILE                файл для отправки (central)\n"
                "  --out DIR                  каталог сохранения (peripheral)\n"
@@ -55,8 +55,10 @@ bool parseArgs(const QStringList& args, AppConfig& cfg, QString& error)
             if (!takeValue(args, i, cfg.role, error))
                 return false;
             cfg.roleExplicit = true;
-            if (cfg.role != QStringLiteral("central") && cfg.role != QStringLiteral("peripheral")) {
-                error = QStringLiteral("--role должен быть central или peripheral");
+            if (cfg.role != QStringLiteral("central")
+                && cfg.role != QStringLiteral("peripheral")
+                && cfg.role != QStringLiteral("both")) {
+                error = QStringLiteral("--role должен быть central, peripheral или both");
                 return false;
             }
         } else if (a == QStringLiteral("--adapter")) {

@@ -84,4 +84,5 @@ private:
     QElapsedTimer activity_;
     int corruptChunk_ = -1;
     int chunkIndex_ = 0;
+    int nackCount_ = 0;
 };

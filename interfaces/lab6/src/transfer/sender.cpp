@@ -65,6 +65,7 @@ bool Sender::start(const QString& filePath, QString* error)
 
     acked_ = 0;
     next_ = 0;
+    nackCount_ = 0;
     chunkIndex_ = 0;
     state_ = State::WaitingReady;
     rate_.reset(0);
@@ -108,6 +109,7 @@ void Sender::updateChunkSize(quint16 mtu)
         payload = 1;
     if (chunkOverride_ > 0)
         payload = qMin(payload, static_cast<int>(chunkOverride_));
+    payload = qMin(payload, proto::kMaxChunkPayload);
     chunk_ = static_cast<quint16>(qMin(payload, 4096));
 }
 
@@ -249,6 +251,7 @@ void Sender::onControl(const QByteArray& frame)
 
         acked_ = m.offset;
         next_ = m.offset;
+        nackCount_ = 0;
         rate_.reset(m.offset);
         state_ = State::Sending;
         noteActivity();
@@ -271,6 +274,13 @@ void Sender::onControl(const QByteArray& frame)
                 emit logMessage(QStringLiteral("NACK с некорректным offset — игнор"));
                 return;
             }
+            ++nackCount_;
+            if (nackCount_ >= 2 && chunk_ > 8) {
+                chunk_ = static_cast<quint16>(qMax<int>(8, chunk_ / 2));
+                nackCount_ = 0;
+                emit logMessage(QStringLiteral("повторные NACK: уменьшаю chunk до %1")
+                                    .arg(chunk_));
+            }
             const quint64 oldAck = acked_;
             acked_ = m.offset;
             next_ = m.offset;
@@ -292,6 +302,7 @@ void Sender::onControl(const QByteArray& frame)
             return;
 
         acked_ = m.offset;
+        nackCount_ = 0;
         rate_.update(acked_);
         noteActivity();
         emit progress(acked_, totalSize_);

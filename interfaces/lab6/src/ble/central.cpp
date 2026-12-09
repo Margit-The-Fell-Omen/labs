@@ -58,6 +58,7 @@ BleCentral::BleCentral(QObject* parent) : QObject(parent)
 BleCentral::~BleCentral()
 {
     scanTimer_.stop();
+    disconnectDiscoverySignal();
     connectPollTimer_.stop();
     connectTimeoutTimer_.stop();
     watchTimer_.stop();
@@ -109,6 +110,9 @@ void BleCentral::forgetStaleLab6Devices()
         if (!ifaces.contains(QStringLiteral("org.bluez.Device1")))
             continue;
         const BluezPropertyMap props = ifaces.value(QStringLiteral("org.bluez.Device1"));
+        if (!seenDevicePaths_.contains(it.key().path()))
+            continue;
+
         const QString adapter = dbusutil::toObjectPathString(props.value(QStringLiteral("Adapter")));
         if (!adapter.isEmpty() && adapter != adapterPath_)
             continue;
@@ -167,9 +171,15 @@ void BleCentral::startScan()
         emit logMessage(QStringLiteral("SetDiscoveryFilter: %1").arg(filterErr));
     }
 
+    seenDevicePaths_.clear();
+    devices_.clear();
+    emit devicesChanged(devices_);
+    connectDiscoverySignal();
+
     if (!dbusutil::callVoid(QStringLiteral("org.bluez"), adapterPath_,
                             QStringLiteral("org.bluez.Adapter1"),
                             QStringLiteral("StartDiscovery"), {}, &err)) {
+        disconnectDiscoverySignal();
         emit errorOccurred(QStringLiteral("StartDiscovery: %1").arg(err));
         return;
     }
@@ -187,12 +197,47 @@ void BleCentral::stopScan()
         return;
     scanning_ = false;
     scanTimer_.stop();
+    disconnectDiscoverySignal();
     setState(QStringLiteral("поиск остановлен"));
     if (!adapterPath_.isEmpty()) {
         dbusutil::callVoid(QStringLiteral("org.bluez"), adapterPath_,
                            QStringLiteral("org.bluez.Adapter1"),
                            QStringLiteral("StopDiscovery"), {});
     }
+}
+
+void BleCentral::connectDiscoverySignal()
+{
+    if (discoverySignalConnected_)
+        return;
+    discoverySignalConnected_ = QDBusConnection::systemBus().connect(
+        QStringLiteral("org.bluez"), QStringLiteral("/"),
+        QStringLiteral("org.freedesktop.DBus.ObjectManager"),
+        QStringLiteral("InterfacesAdded"), this,
+        SLOT(onInterfacesAdded(QDBusObjectPath,BluezInterfaceMap)));
+    if (!discoverySignalConnected_)
+        emit logMessage(QStringLiteral("не удалось подписаться на InterfacesAdded"));
+}
+
+void BleCentral::disconnectDiscoverySignal()
+{
+    if (!discoverySignalConnected_)
+        return;
+    QDBusConnection::systemBus().disconnect(
+        QStringLiteral("org.bluez"), QStringLiteral("/"),
+        QStringLiteral("org.freedesktop.DBus.ObjectManager"),
+        QStringLiteral("InterfacesAdded"), this,
+        SLOT(onInterfacesAdded(QDBusObjectPath,BluezInterfaceMap)));
+    discoverySignalConnected_ = false;
+}
+
+void BleCentral::onInterfacesAdded(const QDBusObjectPath& path,
+                                   const BluezInterfaceMap& interfaces)
+{
+    if (!interfaces.contains(QStringLiteral("org.bluez.Device1")))
+        return;
+    seenDevicePaths_.insert(path.path());
+    refreshDevices();
 }
 
 void BleCentral::refreshDevices()
@@ -338,24 +383,14 @@ void BleCentral::connectToDevice(const QString& path)
     if (peerAddress_.isEmpty())
         peerAddress_ = peerPath_;
 
-    // PreferredBearer меняется только для отключённого устройства.
+    // Гарантируем отключение перед новым Connect.
     dbusutil::callVoid(QStringLiteral("org.bluez"), peerPath_,
                        QStringLiteral("org.bluez.Device1"),
                        QStringLiteral("Disconnect"), {});
 
-    // Ноутбуки dual-mode: без PreferredBearer BlueZ может пойти BR/EDR,
-    // получить br-connection-key-missing и не увидеть LE GATT.
-    QString bearerErr;
-    if (dbusutil::setProperty(peerPath_, QStringLiteral("org.bluez.Device1"),
-                              QStringLiteral("PreferredBearer"), QStringLiteral("le"),
-                              &bearerErr)) {
-        emit logMessage(QStringLiteral("PreferredBearer=le (только LE) для %1").arg(peerAddress_));
-    } else {
-        emit logMessage(QStringLiteral(
-            "PreferredBearer недоступен (BlueZ experimental off), продолжаем: %1")
-                            .arg(bearerErr));
-    }
-
+    // PreferredBearer в BlueZ 5.84 есть не для всех Device1 (и experimental
+    // не гарантирует его). Не используем его: устройство найдено LE-сканом,
+    // а старые bond/кэш удаляются перед сканированием.
     QDBusMessage msg = QDBusMessage::createMethodCall(
         QStringLiteral("org.bluez"), peerPath_,
         QStringLiteral("org.bluez.Device1"), QStringLiteral("Connect"));
@@ -683,7 +718,8 @@ void BleCentral::acquireWrite()
                 setState(QStringLiteral("готово (AcquireWrite)"));
                 emit logMessage(QStringLiteral("AcquireWrite: MTU=%1, payload=%2")
                                     .arg(mtu_)
-                                    .arg(qMax<int>(1, mtu_ - 3 - 12)));
+                                    .arg(qMax<int>(1, qMin(mtu_ - 3 - 12,
+                                                           proto::kMaxChunkPayload))));
                 emit transportReady(mtu_);
                 sendHello();
             }

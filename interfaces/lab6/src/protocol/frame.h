@@ -18,6 +18,11 @@ namespace proto {
 
 inline constexpr int kChunkHeaderSize = 12;
 inline constexpr int kTransferIdSize = 16;
+// GATT characteristic values are limited to 512 bytes (ATT attribute value
+// maximum), even when the negotiated MTU is larger (e.g. 517). Keep the whole
+// chunk frame <= 512 so Android/iOS stacks do not truncate it.
+inline constexpr int kMaxCharacteristicValueSize = 512;
+inline constexpr int kMaxChunkPayload = kMaxCharacteristicValueSize - kChunkHeaderSize;
 
 enum class ControlType : quint8 {
     Start = 1,

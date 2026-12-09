@@ -35,7 +35,7 @@ void onUnixSignal(int)
 
 int main(int argc, char** argv)
 {
-    constexpr const char* kBuildTag = "lab6-2026-11-27-singleinit";
+    constexpr const char* kBuildTag = "lab6-2026-11-27-live";
 
     AppConfig cfg;
     QString err;
@@ -88,7 +88,7 @@ int main(int argc, char** argv)
         Logger::instance().info(QStringLiteral("запуск в режиме %1").arg(cfg.role));
 
     if (cfg.headless && !cfg.roleExplicit) {
-        std::fprintf(stderr, "--role central|peripheral обязателен в headless-режиме\n");
+        std::fprintf(stderr, "--role central|peripheral|both обязателен в headless-режиме\n");
         return 2;
     }
     if (!cfg.headless && !cfg.roleExplicit) {
@@ -97,18 +97,24 @@ int main(int argc, char** argv)
         box.setIcon(QMessageBox::Question);
         box.setText(QStringLiteral(
             "Выберите роль ЭТОГО ноутбука.\n\n"
-            "Central — на ОДНОМ ноутбуке: он сканирует и подключается.\n"
-            "Peripheral — на ДРУГОМ: он рекламирует GATT и принимает.\n\n"
+            "Central — на ОДНОМ ноутбуке: сканирует и подключается.\n"
+            "Peripheral — на ДРУГОМ: рекламирует GATT и принимает.\n"
+            "Both — оба режима в одном процессе (для связи с ДРУГИМИ устройствами;\n"
+            "сам с собой один BLE-адаптер соединиться не может).\n\n"
             "Не выбирайте Central на обоих ноутбуках."));
         QPushButton* centralBtn = box.addButton(QStringLiteral("Central — подключиться"),
                                                 QMessageBox::AcceptRole);
         QPushButton* periphBtn = box.addButton(QStringLiteral("Peripheral — реклама/приём"),
                                                QMessageBox::RejectRole);
+        QPushButton* bothBtn = box.addButton(QStringLiteral("Both — Central + Peripheral"),
+                                             QMessageBox::ActionRole);
         box.exec();
         if (box.clickedButton() == centralBtn)
             cfg.role = QStringLiteral("central");
         else if (box.clickedButton() == periphBtn)
             cfg.role = QStringLiteral("peripheral");
+        else if (box.clickedButton() == bothBtn)
+            cfg.role = QStringLiteral("both");
         else {
             std::fprintf(stderr, "роль не выбрана\n");
             return 1;
